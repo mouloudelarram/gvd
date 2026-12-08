@@ -1,0 +1,23 @@
+stages: [test, build]
+
+test:
+  stage: test
+  image: python:3.12-slim-bookworm
+  variables:
+    UV_PYTHON_DOWNLOADS: never
+  before_script:
+    - pip install --quiet "uv==0.12.19"
+  script:
+    - uv sync --frozen
+    - uv run --no-sync ruff check .
+    - uv run --no-sync ruff format --check .
+    - uv run --no-sync mypy --strict src
+    - uv run --no-sync pytest -W error
+
+docker-build:
+  stage: build
+  image: docker:27
+  services: [docker:27-dind]
+  script:
+    - docker build --target test .
+    - docker build -t gvd-core:$CI_COMMIT_SHORT_SHA .

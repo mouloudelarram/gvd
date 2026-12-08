@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gvd-core"
+version = "1.0.0"
+description = "GVD Core: orchestrates ephemeral gvd-scanner containers and stores their reports"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "python-multipart>=0.0.18",
+    "psycopg[binary]>=3.2,<4",
+    "redis>=5,<7",
+]
+
+[project.optional-dependencies]
+hmi = ["Flask>=3,<4", "httpx>=0.27,<1", "gunicorn>=22,<24"]
+assistant = ["httpx>=0.27,<1"]
+
+[project.scripts]
+gvd-core = "gvd_core.main:run"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "ruff>=0.6",
+    "httpx2>=2.18.1",
+    "mypy>=2.4.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gvd_core", "src/gvd_hmi", "src/gvd_normalizer", "src/gvd_assistant"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF", "C4", "SIM"]
