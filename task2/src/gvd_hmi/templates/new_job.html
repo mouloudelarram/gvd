@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}New scan · GVD{% endblock %}
+{% block content %}
+  <section class="page-heading"><div><p class="eyebrow">NEW ANALYSIS</p><h1>Scan a repository</h1><p class="muted">The scanner runs in an isolated, temporary container.</p></div></section>
+  {% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
+  <form class="panel form-panel" method="post" action="/jobs">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="repo_url">HTTPS repository URL</label>
+    <input id="repo_url" name="repo_url" type="url" required pattern="https://.*" placeholder="https://github.com/org/repository">
+    <label for="ref">Branch, tag or commit <span class="muted">(optional)</span></label>
+    <input id="ref" name="ref" maxlength="255" placeholder="main">
+    <fieldset>
+      <legend>Scanner tools <span class="muted">(leave all unchecked to run all tools)</span></legend>
+      <div class="tool-grid">
+        {% for tool in tools %}
+          <label class="check"><input type="checkbox" name="tools" value="{{ tool }}"> {{ tool }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <details>
+      <summary>Private repository credentials</summary>
+      <label for="git_username">Git username <span class="muted">(optional)</span></label>
+      <input id="git_username" name="git_username" maxlength="128" autocomplete="username">
+      <label for="git_token">Access token <span class="muted">(sent to the scanner for this job only)</span></label>
+      <input id="git_token" name="git_token" type="password" maxlength="4096" autocomplete="new-password">
+    </details>
+    <button class="button" type="submit">Queue scan</button>
+  </form>
+{% endblock %}

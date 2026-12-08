@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Scans · GVD{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <div><p class="eyebrow">OVERVIEW</p><h1>Repository scans</h1><p class="muted">Track security scans and explore their reports.</p></div>
+    <a class="button" href="/jobs/new">Start a scan</a>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><h2>Recent jobs</h2><span class="muted">{{ page["total"] }} total</span></div>
+    {% if page["items"] %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Repository</th><th>Ref</th><th>Status</th><th>Findings</th><th>Created</th></tr></thead>
+          <tbody>
+            {% for job in page["items"] %}
+              <tr>
+                <td><a href="{{ url_for('job_detail', job_id=job.id) }}">{{ job.repo_url }}</a><small>{{ job.id }}</small></td>
+                <td>{{ job.ref or "Default branch" }}</td>
+                <td><span class="status {{ job.status }}">{{ job.status }}</span></td>
+                <td>{{ job.findings_total if job.findings_total is not none else "—" }}</td>
+                <td>{{ job.created_at }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty"><h3>No scans yet</h3><p>Start a repository scan to view security results here.</p><a class="button" href="/jobs/new">Create first scan</a></div>
+    {% endif %}
+  </section>
+{% endblock %}

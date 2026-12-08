@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Scan {{ job.id[:8] }} · GVD{% endblock %}
+{% block head %}{% if job.status in ["queued", "running"] %}<meta http-equiv="refresh" content="10">{% endif %}{% endblock %}
+{% block content %}
+  <section class="page-heading">
+    <div><p class="eyebrow">SCAN {{ job.id[:8] }}</p><h1>{{ job.repo_url }}</h1><p class="muted">{{ job.ref or "Default branch" }}{% if job.commit %} · {{ job.commit }}{% endif %}</p></div>
+    <span class="status {{ job.status }}">{{ job.status }}</span>
+  </section>
+  <div class="job-actions">
+    {% if job.status in ["queued", "running"] %}
+      <form method="post" action="{{ url_for('cancel_job', job_id=job.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button secondary" type="submit">Cancel scan</button></form>
+    {% elif job.status in ["completed", "failed", "cancelled", "timeout"] %}
+      <form method="post" action="{{ url_for('delete_job', job_id=job.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button secondary" type="submit">Delete scan</button></form>
+    {% endif %}
+    <a href="{{ url_for('scanner_log', job_id=job.id) }}">Download scanner log</a>
+  </div>
+  {% if job.error %}<div class="notice error" role="alert">{{ job.error }}</div>{% endif %}
+  <section class="metrics">
+    <article class="panel"><span class="muted">Findings</span><strong>{{ job.findings_total if job.findings_total is not none else "—" }}</strong></article>
+    <article class="panel"><span class="muted">Started</span><strong class="metric-small">{{ job.started_at or "—" }}</strong></article>
+    <article class="panel"><span class="muted">Finished</span><strong class="metric-small">{{ job.finished_at or "In progress" }}</strong></article>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><h2>Tool results</h2>{% if job.reports_available %}<div><a href="{{ url_for('report_file', job_id=job.id, relative='summary.json') }}">View summary</a> · <a href="{{ url_for('report_archive', job_id=job.id) }}">Download report archive</a></div>{% endif %}</div>
+    {% if job.tool_results %}
+      <div class="table-wrap"><table><thead><tr><th>Tool</th><th>Status</th><th>Findings</th><th>Duration</th><th>Reports</th></tr></thead><tbody>
+        {% for tool in job.tool_results %}
+          <tr><td>{{ tool.name }}</td><td><span class="status {{ tool.status }}">{{ tool.status }}</span>{% if tool.reason %}<small>{{ tool.reason }}</small>{% endif %}</td><td>{{ tool.findings if tool.findings is not none else "—" }}</td><td>{{ tool.duration_s if tool.duration_s is not none else "—" }}s</td><td>{% for output in tool.outputs %}<a class="file-link" href="{{ url_for('report_file', job_id=job.id, relative=output) }}">{{ output }}</a>{% endfor %}</td></tr>
+        {% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="muted">Tool results will appear when the scanner sends its reports.</p>{% endif %}
+  </section>
+  {% if job.reports_available %}
+    <section class="panel">
+      <div class="panel-heading"><h2>Normalized findings</h2><span class="muted">{{ normalized_total }} total · {{ findings|length }} shown</span></div>
+      {% for error in normalization_errors %}<div class="notice error" role="alert">{{ error.error if error is mapping else error }}</div>{% endfor %}
+      {% for note in normalization_notes %}<div class="notice" role="status">{{ note }}</div>{% endfor %}
+      {% if findings %}
+        <div class="finding-list">
+          {% for finding in findings %}
+            <article class="finding">
+              <div><span class="severity {{ finding.severity }}">{{ finding.severity }}</span><strong>{{ finding.rule_id }}</strong><span class="muted"> · {{ finding.tool }}</span></div>
+              <p>{{ finding.message }}</p>
+              {% if finding.file %}<small>{{ finding.file }}{% if finding.line %}:{{ finding.line }}{% endif %}</small>{% endif %}
+              <small class="muted">ID: {{ finding.id }}</small>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}<p class="muted">No SARIF findings were normalized for this scan.</p>{% endif %}
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><h2>Ask the local scan assistant</h2><span class="muted">Answers are grounded in the findings above.</span></div>
+      {% if findings %}
+        <form method="post" action="{{ url_for('ask_assistant', job_id=job.id) }}" class="assistant-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="question">Question about this scan</label>
+          <textarea id="question" name="question" rows="3" maxlength="2000" required placeholder="Which high severity issue should we fix first?">{{ question or "" }}</textarea>
+          <div class="assistant-actions"><button class="button" type="submit" name="mode" value="summary" formnovalidate>Generate scan summary</button><button class="button secondary" type="submit" name="mode" value="question">Ask Ollama</button></div>
+        </form>
+      {% else %}<p class="muted">The assistant is available when normalized SARIF findings exist.</p>{% endif %}
+      {% if answer %}<div class="answer"><h3>Assistant response</h3><p>{{ answer }}</p>{% if evidence %}<small>Evidence: {{ evidence|join(", ") }}</small>{% endif %}</div>{% endif %}
+    </section>
+  {% endif %}
+{% endblock %}
